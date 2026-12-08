@@ -496,8 +496,15 @@ impl Constants {
         self.constants.insert(name.to_string(), value.into());
     }
 
+    /// The constants in the order of their names.
+    ///
+    /// [`StandardResolver`] declares them in this order in the `constants` module, and a
+    /// shader's linked text keeps a module's order, so it must not be a `HashMap`'s: that order is
+    /// drawn afresh for every map.
     pub fn iter(&self) -> impl Iterator<Item = (&String, &LiteralInstance)> {
-        self.constants.iter()
+        let mut constants: Vec<_> = self.constants.iter().collect();
+        constants.sort_unstable_by_key(|(name, _)| *name);
+        constants.into_iter()
     }
 }
 

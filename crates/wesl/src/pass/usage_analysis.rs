@@ -114,9 +114,28 @@ impl UsedItems {
         self.used_items.is_empty()
     }
 
+    /// The modules in the order of their paths: absolute paths, then relative ones by their
+    /// number of `super`s, then packages by name; then by their components.
+    ///
+    /// [`compile`](crate::pass::compile) loads a shader's modules in this order and
+    /// [`link`](crate::pass::link) emits them in it, so it must not be a `HashMap`'s: that order
+    /// is drawn afresh for every map, and the same shader would link into another text each time.
     pub fn iter(&self) -> impl Iterator<Item = (&ModulePath, &HashMap<Ident, Visibility>)> {
-        self.used_items.iter()
+        let mut modules: Vec<_> = self.used_items.iter().collect();
+        modules.sort_unstable_by(|(a, _), (b, _)| path_order(a).cmp(&path_order(b)));
+        modules.into_iter()
     }
+}
+
+/// The key of [`UsedItems::iter`]'s order: a path's fields in turn, so two paths compare equal
+/// only when they are the same path.
+fn path_order(path: &ModulePath) -> (u8, usize, &str, &[String]) {
+    let (origin, depth, package) = match &path.origin {
+        PathOrigin::Absolute => (0, 0, ""),
+        PathOrigin::Relative(depth) => (1, *depth, ""),
+        PathOrigin::Package(name) => (2, 0, name.as_str()),
+    };
+    (origin, depth, package, &path.components)
 }
 
 /// Find declarations used in external modules which this module depends on, no matter what.
